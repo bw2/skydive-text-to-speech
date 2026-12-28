@@ -74,6 +74,8 @@ enum Reply {
 struct Transcript {
     // Text that reappears within this many seconds never left the screen: a frame was missed.
     private static let longestMissedFrameGap = 1.6
+    /// Everything read so far from the reply that was read last, including its earlier parts.
+    private(set) var lastReply: String?
     private var pending = [String]()
     private var since = 0.0
     private var lastSeen = -Double.infinity
@@ -129,6 +131,7 @@ struct Transcript {
         history.append((current, now, now))
         let first = raw[consumed].startIndex
         let last = end == raw.count ? clean.endIndex : raw[end - 1].endIndex
+        lastReply = String(clean[..<last])
         return String(clean[first..<last])
     }
 }

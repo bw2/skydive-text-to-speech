@@ -1,0 +1,1 @@
+tts,speak,voice,read,aloud,screen,assistant,accessibility,menu bar,offline,kokoro,narrator,listen

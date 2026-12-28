@@ -4,12 +4,14 @@
 <dict>
     <key>CFBundleExecutable</key><string>SkydiveReader</string>
     <key>CFBundleIconFile</key><string>SkydiveReader.icns</string>
-    <key>CFBundleDisplayName</key><string>Skydive Voice</string>
-    <key>CFBundleName</key><string>Skydive Voice</string>
-    <key>CFBundleIdentifier</key><string>local.skydive.reader</string>
+    <key>CFBundleDisplayName</key><string>Skydive Text to Speech</string>
+    <key>CFBundleName</key><string>Skydive Text to Speech</string>
+    <key>CFBundleIdentifier</key><string>com.longfellowlabs.agentspeech</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>0.1</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
+    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSPrincipalClass</key><string>NSApplication</string>

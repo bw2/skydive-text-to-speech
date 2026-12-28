@@ -34,14 +34,16 @@ struct SampleAnchor: NSViewRepresentable {
 @MainActor
 enum SampleUI {
     private static let testingVoices = ProcessInfo.processInfo.environment["TEST_VOICES"] == "1"
-    static var authorized = testingVoices || ProcessInfo.processInfo.environment["TIMED_INPUT"] != nil
+    private static let screenshotPath = ProcessInfo.processInfo.environment["SCREENSHOT"]
+    static var authorized = testingVoices || screenshotPath != nil ||
+        ProcessInfo.processInfo.environment["TIMED_INPUT"] != nil
     private enum WorkspaceRequest: Equatable {
         case open(URL)
-        case reveal([URL])
+        case access
     }
     private static var requests = [WorkspaceRequest]()
     static func open(_ url: URL) { requests.append(.open(url)) }
-    static func activateFileViewerSelecting(_ urls: [URL]) { requests.append(.reveal(urls)) }
+    static func requestAccess() { requests.append(.access) }
 
     static var barLevels = [CGFloat]()
     private static var openedMenuMatches = false
@@ -56,6 +58,11 @@ enum SampleUI {
     private static weak var player: AVAudioPlayer?
     private static var start = 0.0
     private static var elapsed: Double { ProcessInfo.processInfo.systemUptime - start }
+
+    /// Every test starts with the settings of a new installation. The test app has its own preferences.
+    static func forgetSavedSettings() {
+        for key in ["voice", "speed"] { UserDefaults.standard.removeObject(forKey: key) }
+    }
 
     nonisolated static func event(_ name: String, pid: Int32 = 0) {
         print("EVENT \(name) \(ProcessInfo.processInfo.systemUptime) \(pid)")
@@ -103,9 +110,9 @@ enum SampleUI {
     }
 
     // Events stay in this process and address only the isolated test app's windows.
-    private static func postClick(_ view: NSView, right: Bool = false) {
+    private static func postClick(_ view: NSView, right: Bool = false, position: Double = 0.5) {
         guard let window = view.window else { log("FAIL no window for click"); exit(1) }
-        let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        let point = view.convert(NSPoint(x: view.bounds.width * position, y: view.bounds.midY), to: nil)
         let types: [NSEvent.EventType] = right ? [.rightMouseDown, .rightMouseUp] : [.leftMouseDown, .leftMouseUp]
         for type in types {
             let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
@@ -156,22 +163,42 @@ enum SampleUI {
         require(reader.enabled == authorized && reader.needsAccess != authorized, "unexpected startup mode")
         require((passes > 0) == authorized && spoken.isEmpty && barLevels.isEmpty, "unexpected startup scan")
         log("PASS launch before opening menu, authorized = \(authorized)")
+        if let screenshotPath {
+            panel.appearance = NSAppearance(named: .aqua)
+            frames = [Fixture.image([StoreScreenshot.reply])]
+            await wait(90, "speech for the screenshot") { barLevels.count == Speech.barCount }
+            panel.setContentSize(panel.backdrop.fittingSize)
+            panel.layoutIfNeeded()
+            try? await Task.sleep(for: .milliseconds(500))
+            do { try StoreScreenshot.write(controls: panel.controls, to: screenshotPath) }
+            catch { require(false, error.localizedDescription) }
+            exit(0)
+        }
         func openControls() async {
             if panel.isVisible { return }
             postClick(icon)
-            await wait(2, "status click did not open controls") { panel.isVisible && panel.isKeyWindow }
+            await wait(2, "status click did not open controls") { panel.isVisible }
+            await wait(2, "controls did not get the keyboard focus") { panel.isKeyWindow }
             try? await Task.sleep(for: .milliseconds(150))
         }
         await openControls()
         let content = panel.controls
-        guard let picker = controls(content).compactMap({ $0 as? NSPopUpButton }).first,
+        let pickers = controls(content).compactMap { $0 as? NSPopUpButton }
+        guard pickers.count == 1, let picker = pickers.first,
               let header = picker.itemArray.first, header.isSectionHeader, !header.isEnabled,
               picker.itemTitles == ["Select voice:", "Heart", "Michael", "Bella", "Jessica", "Nicole", "Sarah", "Adam", "Echo", "Liam", "Onyx"],
               picker.titleOfSelectedItem == "Heart"
         else { log("FAIL expected the Voice dropdown with Heart selected"); exit(1) }
+        func markers(_ titles: String...) -> [SampleAnchor.Marker] {
+            controls(content).compactMap { $0 as? SampleAnchor.Marker }
+                .filter { titles.contains($0.identifier?.rawValue ?? "") }
+        }
+        guard let slider = markers("Speed").first, reader.speed == 1
+        else { log("FAIL expected the speed slider at 1"); exit(1) }
+        func isAvailable(_ title: String) -> Bool { markers(title).first?.buttonOpacity == 1 }
         func checkControl(_ title: String) -> SampleAnchor.Marker {
             require(panel.isVisible && panel.isKeyWindow, "popup lost focus before checking \(title)")
-            let buttons = controls(content).compactMap { $0 as? SampleAnchor.Marker }
+            let buttons = markers("Enable Voice", "Disable Voice")
             guard buttons.count == 1, let button = buttons.first, button.identifier?.rawValue == title,
                   let meter = controls(content).compactMap({ $0 as? MeterAnchor.Marker }).first,
                   let window = button.window, let bar = icon.window else { log("FAIL expected one button named \(title) and meter"); exit(1) }
@@ -188,14 +215,21 @@ enum SampleUI {
             let bars = meter.convert(meter.bounds, to: content)
             let target = button.convert(button.bounds, to: content)
             let menu = picker.convert(picker.bounds, to: content)
-            require(bars.size == NSSize(width: 44, height: 18) && bars.minX > target.maxX &&
-                    menu.minX > bars.maxX && abs(bars.midY - target.midY) <= 0.5 &&
-                    menu.maxX <= content.bounds.maxX, "expected button, compact meter, then Voice dropdown")
+            let speed = slider.convert(slider.bounds, to: content)
+            require(content.isFlipped && bars.size == NSSize(width: 44, height: 18) && bars.minX > target.maxX &&
+                    abs(bars.midY - target.midY) <= 0.5 && speed.minY >= target.maxY && menu.minY >= speed.maxY &&
+                    menu.maxX <= content.bounds.maxX, "expected button and meter, then speed, then voice")
             return button
         }
         func click(_ title: String) {
             log(title)
             postClick(checkControl(title))
+        }
+        func clickPlayback(_ title: String) async {
+            await openControls()
+            await wait(1, "\(title) is not available") { isAvailable(title) }
+            log(title)
+            postClick(markers(title)[0])
         }
         func setAccess(_ allowed: Bool) {
             authorized = allowed
@@ -216,7 +250,7 @@ enum SampleUI {
             require(passes == before, "scan after disabling")
         }
 
-        require(requests.isEmpty, "opened Settings or Finder on launch")
+        require(requests.isEmpty, "asked for permission or opened Settings on launch")
         if testingVoices {
             for (index, voice) in Voice.allCases.enumerated() {
                 await choose(voice)
@@ -257,19 +291,16 @@ enum SampleUI {
 
         require(guidanceVisible && reader.needsAccess && !errorVisible, "missing startup guidance")
         let pane = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
-        let app = Bundle.main.executableURL!.deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        require(app.pathExtension == "app", "UI test must run from its own bundle")
-        let setup: [WorkspaceRequest] = [.open(pane), .reveal([app])]
+        let setup: [WorkspaceRequest] = [.access, .open(pane)]
         let tall = content.bounds.height
         click("Enable Voice")
-        await wait(2, "expected Settings and Finder selecting \(app.path)") { requests == setup }
+        await wait(2, "expected the permission request and Settings") { requests == setup }
         setAccess(false)
         try? await Task.sleep(for: .milliseconds(250))
         require(!reader.enabled && guidanceVisible && passes == 0 && spoken.isEmpty && requests == setup,
                 "return without granting access")
         click("Enable Voice")
-        await wait(2, "wrong Settings or Finder selection on retry") { requests == setup + setup }
+        await wait(2, "wrong permission request or Settings on retry") { requests == setup + setup }
         // Keep Settings in front. No activation notification or extra click.
         authorized = true
         await wait(2, "grant did not start reading in background") {
@@ -282,9 +313,10 @@ enum SampleUI {
         try? await Task.sleep(for: .milliseconds(600))
         require(!reader.enabled && passes == stoppedAt, "unchanged grant overrode manual stop")
         let normalHeight = content.bounds.height
-        require(content.bounds.width <= 212 && normalHeight <= 54 && tall > normalHeight + 100,
-                "expected a compact row that expands for guidance")
-        log("PASS simulated Settings and Finder selecting \(app.path) twice, auto-enable on grant and manual stop")
+        require(content.bounds.width <= 212 && normalHeight <= 150 && tall > normalHeight + 100,
+                "expected compact controls that expand for guidance")
+        require(!isAvailable("Pause") && !isAvailable("Replay Last Reply"), "nothing to pause or replay yet")
+        log("PASS simulated permission request and Settings twice, auto-enable on grant and manual stop")
 
         // Force the test icon to move, then put it back. No external menu items are queried.
         let initialLength = item.length
@@ -331,8 +363,8 @@ enum SampleUI {
         try? await Task.sleep(for: .milliseconds(100))
         _ = checkControl("Disable Voice")
         require(barLevels.isEmpty && spoken.isEmpty, "bars moving during idle OCR")
-        // Vision can take several seconds to initialize with an empty model cache.
-        await wait(10, "first fixture OCR did not finish") { observedText == regular }
+        // Vision prepares its models separately for each new app ID, which can take more than 10 seconds.
+        await wait(30, "first fixture OCR did not finish") { observedText == regular }
         postClick(icon)
         await wait(1, "icon did not dismiss popup") { !panel.isVisible }
         let hiddenPass = passes
@@ -414,15 +446,51 @@ enum SampleUI {
         }
         require(spoken.count == 4, "unexpected speech on access change")
         await disable()
-        require(requests == setup + setup, "unexpected Settings or Finder request")
+        require(requests == setup + setup, "unexpected permission or Settings request")
         log("PASS one button, cancellation, transient and persistent errors, access loss and recovery")
+
+        frames = [sample]
+        click("Enable Voice")
+        await wait(6, "reply for the pause check") { spoken.count == 5 && player?.isPlaying == true }
+        await clickPlayback("Pause")
+        await wait(1, "pause did not stop playback and bars") {
+            player?.isPlaying == false && barLevels.isEmpty && isAvailable("Resume")
+        }
+        let pausedAt = player?.currentTime
+        try? await Task.sleep(for: .milliseconds(400))
+        require(player?.isPlaying == false && player?.currentTime == pausedAt && reader.enabled, "pause did not hold")
+        for (position, speeds) in [(0.5, Float(1.3)...1.45), (0.99, 2...2)] {
+            postClick(slider, position: position)
+            await wait(1, "speed selection") { speeds.contains(reader.speed) && player?.rate == reader.speed }
+            log("Speed \(reader.speed)")
+        }
+        require(player?.isPlaying == false, "changing the speed ended the pause")
+        await clickPlayback("Resume")
+        await wait(1, "resume did not continue") { player?.isPlaying == true && player?.rate == 2 }
+        await wait(6, "resumed audio did not finish") { player?.isPlaying != true && !isAvailable("Pause") }
+        await clickPlayback("Replay Last Reply")
+        await wait(4, "no replay") { spoken.count == 6 && player?.isPlaying == true }
+        require(spoken.last == CapsuleFixtures.sampleReply && player?.rate == 2, "wrong reply or speed in replay")
+        await clickPlayback("Replay Last Reply")
+        await wait(4, "no replay from the start") { spoken.count == 7 && player?.isPlaying == true }
+        await disable()
+        require(!isAvailable("Pause"), "nothing to pause after stopping")
+        await clickPlayback("Replay Last Reply")
+        await wait(9, "no replay while reading is off") { spoken.count == 8 && player?.isPlaying == true }
+        require(!reader.enabled, "replay turned reading on")
+        await wait(6, "last replay did not finish") { player?.isPlaying != true }
+        await choose(.nicole)
+        let nextLaunch = Reader()
+        require(nextLaunch.voice == .nicole && nextLaunch.speed == 2 && nextLaunch.speech.speed == 2,
+                "voice or speed not saved")
+        log("PASS pause, resume, speed, replay and saved settings")
         await clickAndCheckMenu(icon, right: true, "missing right-click Quit command") { menu in
-            let quit = menu.item(withTitle: "Quit Skydive Voice")
+            let quit = menu.item(withTitle: "Quit Skydive Text to Speech")
             return quit?.action == #selector(NSApplication.terminate(_:)) && quit?.target === NSApp
         }
         await wait(2, "right-click did not dismiss controls") { !panel.isVisible }
         log("PASS right-click Quit targets this app, dismissed without quitting")
-        log("PASS Skydive Voice UI")
+        log("PASS Skydive Text to Speech UI")
         exit(0)
     }
 }

@@ -12,17 +12,28 @@ enum Input {
 #endif
     }
 
-    // Only a user click opens Settings and reveals the running app for the picker.
+    /// macOS refuses to capture windows during this time.
+    static func screenIsLockedOrAsleep() -> Bool {
+#if SAMPLE_UI_TEST
+        return false
+#else
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        return session?["CGSSessionScreenIsLocked"] as? Bool == true || CGDisplayIsAsleep(CGMainDisplayID()) != 0
+#endif
+    }
+
+    // Only a user click asks for access. Asking also adds the app to the list in Settings. macOS
+    // shows its own question only the first time, so open that list as well.
     @MainActor
-    static func showScreenRecordingSetup() {
+    static func requestScreenAccess() {
         let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture")!
 #if SAMPLE_UI_TEST
-        let workspace = SampleUI.self
+        SampleUI.requestAccess()
+        SampleUI.open(url)
 #else
-        let workspace = NSWorkspace.shared
+        CGRequestScreenCaptureAccess()
+        NSWorkspace.shared.open(url)
 #endif
-        workspace.open(url)
-        workspace.activateFileViewerSelecting([Bundle.main.bundleURL])
     }
 
     // Keep synchronous Vision work outside the UI actor. Never cache a capture

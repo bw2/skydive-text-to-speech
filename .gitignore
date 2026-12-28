@@ -4,9 +4,6 @@
 *.dSYM/
 *.icns
 *.iconset/
-*.bundle-backup/
-.Skydive-Voice-rollback-*/
-.Skydive-Voice-recovery-*/
 Snapshots/
 
 # Python, downloaded models and speech output
@@ -25,6 +22,12 @@ models/
 .memory/
 .prompt/
 .env
+fastlane/metadata/review_information/first_name.txt
+fastlane/metadata/review_information/last_name.txt
+fastlane/metadata/review_information/email_address.txt
+fastlane/metadata/review_information/phone_number.txt
+fastlane/README.md
+fastlane/report.xml
 .env.*
 *.pem
 *.key

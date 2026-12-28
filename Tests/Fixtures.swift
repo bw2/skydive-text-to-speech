@@ -15,7 +15,7 @@ enum Fixtures {
         let size = CGSize(width: 470, height: 110)
         check(Scope.window(owner: Scope.bundle, visible: true, layer: 20, title: nil, size: size),
               "on-screen Skydive overlay")
-        for other in [nil, "com.apple.Safari", "com.openai.chat", "local.skydive.reader"] {
+        for other in [nil, "com.apple.Safari", "com.openai.chat", "com.longfellowlabs.agentspeech"] {
             check(!Scope.window(owner: other, visible: true, layer: 20, title: nil, size: size),
                   "reject other owner")
         }
@@ -80,7 +80,11 @@ enum Fixtures {
             let actual = tracker.observe(text, at: time)
             if actual != expected { print("Mismatch", time, actual ?? "—") }
             check(actual == expected, "timeline at \(time)s")
+            if time == 4.4 {
+                check(tracker.lastReply == "This is growing fast. Next part here.", "replay includes the earlier part")
+            }
         }
+        check(tracker.lastReply == "It costs 23 dollars", "replay has the last reply only")
         verifyRepliesWithSharedOpenings()
         for status in ["Skydive · Listening…", "Thinking...", "Working on it", "Press Esc to stop",
                        "Waiting for permission", "Settings", "Ask Skydive", "Stop", "Ready"] {

@@ -22,7 +22,7 @@ enum SampleUI {
 
 /// Stop the real speech queue before and during rendering. Nothing may reach playback.
 /// No window or screen access. SAMPLE_UI_TEST builds mute the player if this test fails.
-/// The executable must be in .build, because Speech finds the worker beside that folder.
+/// The executable must be in .build, because Speech finds the worker and the models beside it.
 @main
 @MainActor
 enum SpeechCancellation {

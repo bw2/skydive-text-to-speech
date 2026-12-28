@@ -116,6 +116,31 @@ struct Detector {
         return ctx.makeImage() ?? image
     }
 
+    private static func textRequest() throws -> VNRecognizeTextRequest {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["en-US"]
+        request.usesLanguageCorrection = true
+        // In the windowed app, Vision's default device can stall compiling
+        // the text model for the Neural Engine before returning frame one.
+        for (stage, devices) in try request.supportedComputeStageDevices {
+            for device in devices {
+                guard case .cpu = device else { continue }
+                request.setComputeDevice(device, for: stage)
+            }
+        }
+        return request
+    }
+
+    /// macOS spends up to a minute preparing text recognition the first time an app uses it.
+    /// Do that with a blank picture right after launch, so that the first reply isn't missed.
+    static func prepareTextRecognition() throws {
+        guard let blank = CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+                                    space: CGColorSpaceCreateDeviceGray(),
+                                    bitmapInfo: CGImageAlphaInfo.none.rawValue)?.makeImage() else { return }
+        try VNImageRequestHandler(cgImage: blank).perform([textRequest()])
+    }
+
     static func scan(_ image: CGImage, scale: CGFloat) throws -> Reading {
         var detector = Detector(image: image, scale: scale)
         let boxes = detector?.boxes() ?? []
@@ -124,18 +149,7 @@ struct Detector {
             try Task.checkCancellation()
             let box = rect.applying(CGAffineTransform(scaleX: scale, y: scale))
             guard let crop = image.cropping(to: box) else { continue }
-            let request = VNRecognizeTextRequest()
-            request.recognitionLevel = .accurate
-            request.recognitionLanguages = ["en-US"]
-            request.usesLanguageCorrection = true
-            // In the windowed app, Vision's default device can stall compiling
-            // the text model for the Neural Engine before returning frame one.
-            for (stage, devices) in try request.supportedComputeStageDevices {
-                for device in devices {
-                    guard case .cpu = device else { continue }
-                    request.setComputeDevice(device, for: stage)
-                }
-            }
+            let request = try textRequest()
             let input = rect.height < 34 && scale < 1.5 ? enlarged(crop) : crop
             try VNImageRequestHandler(cgImage: input).perform([request])
             try Task.checkCancellation()

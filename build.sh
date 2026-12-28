@@ -1,17 +1,17 @@
 #!/bin/bash
+# Build an app for this Mac only. build-dmg.sh and build-app-store.sh build the apps for other people.
 set -euo pipefail
 cd "$(dirname "$0")"
 if [[ $# -gt 0 ]]; then
     echo "Usage: ./build.sh" >&2
     exit 2
 fi
-app="Skydive Voice.app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" .build/modules .build/tmp
-export TMPDIR="$PWD/.build/tmp"
-swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos14.0" \
-    -module-cache-path .build/modules Sources/{App,Detector,Live,Reader,Scope,Text,Voice}.swift \
-    -o "$app/Contents/MacOS/SkydiveReader"
-plutil -lint Info.plist
-cp -X Info.plist "$app/Contents/"
-./finish-bundle.sh "$app"
+app="Skydive Text to Speech.app"
+./assemble-app.sh "$app"
+# With a certificate, macOS keeps the screen recording permission when the app is built again.
+identity="Apple Development"
+security find-identity -v -p codesigning | grep -qF "$identity" || identity=-
+codesign --force --sign "$identity" "$app/Contents/MacOS/SpeechWorker"
+codesign --force --sign "$identity" "$app"
+codesign --verify --deep --strict "$app"
 echo "$PWD/$app"

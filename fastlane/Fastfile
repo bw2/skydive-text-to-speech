@@ -1,0 +1,71 @@
+# Mac App Store steps, in order: check, upload, submit. Run them as "fastlane mac check" and so on.
+# fastlane/.env holds APP_STORE_CONNECT_API_KEY_KEY_ID, _ISSUER_ID and _KEY_FILEPATH and is not committed.
+# These have no API and are set once at https://appstoreconnect.apple.com/apps: the app itself, price,
+# age rating and the privacy answers.
+require "spaceship"
+
+ROOT = File.expand_path("..", __dir__)
+BUNDLE_ID = "com.longfellowlabs.agentspeech"
+STORE = {
+  app_identifier: BUNDLE_ID,
+  platform: "osx",
+  metadata_path: "#{ROOT}/fastlane/metadata",
+  screenshots_path: "#{ROOT}/fastlane/screenshots",
+  force: true
+}
+
+platform :mac do
+  desc "Once: register the app ID, which has to exist before the app can be created in App Store Connect"
+  lane :register do
+    app_store_connect_api_key
+    if Spaceship::ConnectAPI::BundleId.find(BUNDLE_ID)
+      UI.success("#{BUNDLE_ID} is already registered")
+    else
+      Spaceship::ConnectAPI::BundleId.create(name: "AgentSpeech", identifier: BUNDLE_ID,
+                                             platform: Spaceship::ConnectAPI::BundleIdPlatform::MAC_OS)
+      UI.success("Registered #{BUNDLE_ID}")
+    end
+  end
+
+  desc "Check the key, Apple's agreements and whether the app exists in App Store Connect"
+  lane :check do
+    app_store_connect_api_key
+    app = Spaceship::ConnectAPI::App.find(BUNDLE_ID)
+    UI.user_error!("No app for #{BUNDLE_ID} yet. Create it at https://appstoreconnect.apple.com/apps") unless app
+    UI.success("#{app.name}: https://appstoreconnect.apple.com/apps/#{app.id}")
+  end
+
+  desc "Build the app, then upload it with the texts and screenshots. Submits nothing"
+  lane :upload do
+    check
+    sh("#{ROOT.shellescape}/build-app-store.sh")
+    upload_to_app_store(
+      **STORE,
+      api_key: lane_context[SharedValues::APP_STORE_CONNECT_API_KEY],
+      pkg: Dir["#{ROOT}/.build/app-store/export/*.pkg"].first,
+      overwrite_screenshots: true,
+      submit_for_review: false,
+      run_precheck_before_submit: false
+    )
+  end
+
+  desc "Submit an uploaded build for review, e.g. build_number:1. You release it yourself after approval"
+  lane :submit do |options|
+    UI.user_error!("Give the build to submit, e.g. build_number:1") unless options[:build_number]
+    upload_to_app_store(
+      **STORE,
+      api_key: app_store_connect_api_key,
+      build_number: options[:build_number].to_s,
+      skip_binary_upload: true,
+      skip_metadata: true,
+      skip_screenshots: true,
+      submit_for_review: true,
+      automatic_release: false,
+      precheck_include_in_app_purchases: false,
+      submission_information: {
+        export_compliance_uses_encryption: false,
+        content_rights_contains_third_party_content: false
+      }
+    )
+  end
+end

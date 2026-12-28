@@ -12,7 +12,7 @@ common=(-O -swift-version 5 -module-cache-path .build/modules
 if [[ ${1:-} == --capsules ]]; then
     shift
     swiftc "${common[@]}" Sources/Voice.swift Tests/CapsuleFixtures.swift -o .build/capsule-fixtures
-    .venv/bin/python3 - "$@" <<'PY'
+    python3 - "$@" <<'PY'
 import subprocess
 import sys
 
@@ -25,7 +25,8 @@ swiftc "${common[@]}" Tests/OverlayFixtures.swift Tests/Fixtures.swift -o .build
 if [[ ${1:-} == --ocr ]]; then
     exit 0
 fi
-.venv/bin/python3 -m unittest -v voice_tests
+./build-speech.sh
+python3 -B Tests/worker_tests.py -v
 swiftc "${common[@]}" Sources/Voice.swift Tests/Pipeline.swift -o .build/pipeline
 .build/pipeline
 swiftc "${common[@]}" -D SAMPLE_UI_TEST Sources/Voice.swift Tests/SpeechCancellation.swift -o .build/speech-cancellation

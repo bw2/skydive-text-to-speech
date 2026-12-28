@@ -2,15 +2,35 @@ import SwiftUI
 
 @MainActor
 final class Reader: ObservableObject {
-    @Published var voice = Voice.heart
+    // Both settings are saved in the app's preferences.
+    @Published var voice: Voice { didSet { UserDefaults.standard.set(voice.rawValue, forKey: "voice") } }
+    @Published var speed: Float {
+        didSet {
+            speech.speed = speed
+            UserDefaults.standard.set(speed, forKey: "speed")
+        }
+    }
     @Published private(set) var enabled = false
     @Published private(set) var needsAccess = true
     @Published private(set) var error: String?
+    @Published private(set) var lastReply: String?
     private var polling: Task<Void, Never>?
     let speech = Speech()
 
+    /// Reading starts again after a restart, so a restart would undo a manual stop.
+    var canRestartUnnoticed: Bool { (enabled || needsAccess || error != nil) && !speech.isSpeaking }
+
     init() {
+        voice = UserDefaults.standard.string(forKey: "voice").flatMap(Voice.init) ?? .heart
+        let savedSpeed = UserDefaults.standard.float(forKey: "speed")
+        speed = Speech.speeds.contains(savedSpeed) ? savedSpeed : 1
+        speech.speed = speed
         speech.onFailure = { [weak self] reason in self?.stop(error: reason) }
+    }
+
+    /// Works after a manual stop too. Uses the voice that is selected now.
+    func replayLastReply() {
+        if let lastReply { speech.replay(lastReply, voice: voice) }
     }
 
     // Treat the first authorized check as a grant. Unchanged access must
@@ -34,7 +54,7 @@ final class Reader: ObservableObject {
         if enabled { stop(); return }
         refreshAccess()
         if needsAccess {
-            Input.showScreenRecordingSetup()
+            Input.requestScreenAccess()
         } else if !enabled {
             start()
         }
@@ -60,7 +80,7 @@ final class Reader: ObservableObject {
                         guard !needsAccess else { return }
                         // Windows can disappear during capture. Treat a transient
                         // failure as a missing frame and surface persistent errors.
-                        failures += 1
+                        if !Input.screenIsLockedOrAsleep() { failures += 1 }
                         guard failures < 3 else { throw error }
                         result = nil
                     }
@@ -70,6 +90,7 @@ final class Reader: ObservableObject {
 #endif
                     if let line = transcript.observe(result?.text, at: ProcessInfo.processInfo.systemUptime,
                                                      capsule: result?.isCapsule == true) {
+                        lastReply = transcript.lastReply
                         speech.enqueue(line, voice: voice)
                     }
                     // Three matching OCR observations must span at least 0.9 s.

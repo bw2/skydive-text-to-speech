@@ -1,0 +1,13 @@
+This menu bar app reads the on-screen replies of OpenAI's Skydive app aloud. It has no main window: click its icon at the right side of the menu bar.
+
+To test it:
+1. Install and open Skydive (made by OpenAI, not included).
+2. Open this app, click its menu bar icon, then click the gray speaker. System Settings opens. Turn on AgentSpeech under Privacy & Security > Screen & System Audio Recording, and reopen the app if macOS asks.
+3. Ask Skydive a question. When its reply panel appears, the app reads it aloud.
+On a new installation, macOS prepares text recognition for about a minute after the first launch. Please wait that long before step 3.
+
+Why it needs the screen recording permission: Skydive has no interface through which other apps can get its replies. This app takes a picture of Skydive's own reply panel, recognizes the text on the Mac with Apple's Vision framework, and discards the picture. It checks the bundle ID of each window's owner and never captures windows of other apps. It doesn't record audio, save pictures or text, or use the network.
+
+Speech is generated on the Mac by an included Core ML model. The app downloads no code or models.
+
+The app is not affiliated with OpenAI. The texts mention Skydive only to say which app it works with. The same app is on GitHub under the name Skydive Text to Speech, by the same developer.

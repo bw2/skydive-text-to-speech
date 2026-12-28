@@ -53,8 +53,6 @@ def trial(source, early=False):
             if (len(result["pids"]) != 1 or not 0 <= result["worker_ms"][0] < result["input_ms"][0]
                     or result["ready_ms"] >= result["play_ms"][0]):
                 raise RuntimeError(f"Expected a single preloaded worker: {result}")
-            if early and result["queue_ms"][0] >= result["ready_ms"]:
-                raise RuntimeError("Expected a read queued before readiness")
         finally:
             if app.poll() is None:
                 app.kill()

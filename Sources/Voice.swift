@@ -29,15 +29,15 @@ final class Kokoro {
     private let output = Pipe()
     var isRunning: Bool { worker.isRunning }
 
-    init(root: URL) throws {
-        let python = root.appendingPathComponent(".venv/bin/python3")
-        guard FileManager.default.isExecutableFile(atPath: python.path),
-              ["voice.py", "models/config.json", "models/kokoro-v1_0.pth"].allSatisfy({
-                  FileManager.default.isReadableFile(atPath: root.appendingPathComponent($0).path)
-              }) else { throw VoiceError(message: "Missing local Kokoro files. Check the project folder and setup.sh.") }
-        worker.executableURL = python
-        worker.currentDirectoryURL = root
-        worker.arguments = ["-I", "voice.py"]
+    /// The speech program sits next to this one, and the models are in the app's resources.
+    /// Test programs in .build find both in that folder.
+    init() throws {
+        guard let program = Bundle.main.url(forAuxiliaryExecutable: "SpeechWorker"),
+              let models = Bundle.main.url(forResource: "models", withExtension: nil) else {
+            throw VoiceError(message: "Speech files are missing. Install the app again.")
+        }
+        worker.executableURL = program
+        worker.arguments = [models.path]
         worker.standardInput = input
         worker.standardOutput = output
         worker.standardError = FileHandle.nullDevice
@@ -73,7 +73,7 @@ final class Kokoro {
             while data.count < count {
                 guard let block = try output.fileHandleForReading.read(upToCount: count - data.count),
                       !block.isEmpty else {
-                    throw VoiceError(message: "Kokoro exited. Run the voice test in the project.")
+                    throw VoiceError(message: "Speech stopped unexpectedly. Enable Voice again, or reinstall the app if this repeats.")
                 }
                 data.append(block)
             }
@@ -92,7 +92,13 @@ final class Kokoro {
 @MainActor
 final class Speech: ObservableObject {
     static let barCount = 9
+    static let speeds: ClosedRange<Float> = 0.75...2
     @Published private(set) var levels: [CGFloat] = []
+    /// True from the moment a reply is queued until the queue has been played.
+    @Published private(set) var isSpeaking = false
+    @Published private(set) var isPaused = false
+    /// Changes the playback rate but not the pitch, also in the middle of a reply.
+    var speed: Float = 1 { didSet { player?.rate = speed } }
     var onFailure: ((String) -> Void)?
     private var pending: [(String, Voice)] = []
     private var worker: Kokoro?
@@ -104,7 +110,30 @@ final class Speech: ObservableObject {
         SampleUI.event("queue")
 #endif
         pending.append((text, voice))
+        isSpeaking = true
         prepare()
+    }
+
+    /// Cut off the current playback, play this text, then continue with the queue.
+    func replay(_ text: String, voice: Voice) {
+        pending.insert((text, voice), at: 0)
+        isSpeaking = true
+        isPaused = false
+        player?.stop()
+        player = nil
+        prepare()
+    }
+
+    /// Hold the current reply and the queue behind it. New replies still join the queue.
+    func togglePause() {
+        guard isSpeaking else { return }
+        if isPaused {
+            isPaused = false
+            player?.play()
+        } else if player?.isPlaying != false {
+            isPaused = true
+            player?.pause()
+        }
     }
 
     // One task owns the pipe through startup and playback. Requests arriving
@@ -115,7 +144,7 @@ final class Speech: ObservableObject {
             do {
                 try Task.checkCancellation()
                 if worker?.isRunning != true {
-                    let newWorker = try Kokoro(root: Bundle.main.bundleURL.deletingLastPathComponent())
+                    let newWorker = try Kokoro()
                     worker = newWorker
                     try await newWorker.waitUntilReady()
                     try Task.checkCancellation()
@@ -130,8 +159,11 @@ final class Speech: ObservableObject {
 #endif
                     let wav = try await worker.render(line, voice: selected)
                     try Task.checkCancellation()
+                    while isPaused { try await Task.sleep(for: .milliseconds(80)) }
                     let audio = try AVAudioPlayer(data: wav)
                     player = audio
+                    audio.enableRate = true
+                    audio.rate = speed
                     audio.isMeteringEnabled = true
 #if SAMPLE_UI_TEST
                     audio.volume = 0
@@ -140,16 +172,22 @@ final class Speech: ObservableObject {
 #if SAMPLE_UI_TEST
                     SampleUI.played(line, voice: selected, audio: audio)
 #endif
-                    while audio.isPlaying {
-                        audio.updateMeters()
-                        // Map the last few output levels from -50…-12 dB to the bar heights.
-                        let level = CGFloat((audio.averagePower(forChannel: 0) + 50) / 38)
-                        levels = Array(levels.suffix(Self.barCount - 1)) + [min(1, max(0, level))]
+                    // A replay replaces the player.
+                    while player === audio, audio.isPlaying || isPaused {
+                        if isPaused {
+                            levels = []
+                        } else {
+                            audio.updateMeters()
+                            // Map the last few output levels from -50…-12 dB to the bar heights.
+                            let level = CGFloat((audio.averagePower(forChannel: 0) + 50) / 38)
+                            levels = Array(levels.suffix(Self.barCount - 1)) + [min(1, max(0, level))]
+                        }
                         try await Task.sleep(for: .milliseconds(80))
                     }
                     levels = []
                     player = nil
                 }
+                isSpeaking = false
                 task = nil
             } catch {
                 guard !Task.isCancelled else { return }
@@ -163,6 +201,8 @@ final class Speech: ObservableObject {
         task?.cancel()
         task = nil
         pending.removeAll()
+        isSpeaking = false
+        isPaused = false
         player?.stop()
         player = nil
         levels = []

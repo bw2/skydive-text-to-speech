@@ -1,9 +1,12 @@
 import Combine
+import ServiceManagement
 import SwiftUI
 
 @main
 @MainActor
 final class SkydiveVoiceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
+    /// The App Store and GitHub versions have different names.
+    static let name = Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? "this app"
     private let reader = Reader()
     private lazy var panel = VoicePanel(reader: reader)
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -11,10 +14,16 @@ final class SkydiveVoiceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var accessWatch: Task<Void, Error>?
     private var mouseDownTime: TimeInterval?
     private var lastCloseTime: TimeInterval = 0
+#if SELF_UPDATING
+    private var updates: Updates?
+#endif
 
     static func main() {
         // A failed worker should surface as a write error, not terminate the UI.
         signal(SIGPIPE, SIG_IGN)
+#if SAMPLE_UI_TEST
+        SampleUI.forgetSavedSettings()
+#endif
         let app = NSApplication.shared
         let delegate = SkydiveVoiceApp()
         app.delegate = delegate
@@ -33,12 +42,13 @@ final class SkydiveVoiceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 if needsAccess { state = "Permissions needed" }
                 else if error != nil { state = "Reading stopped" }
                 else { state = enabled ? "Enabled" : "Disabled" }
-                let label = "Skydive Voice — " + state
+                let label = "\(Self.name): \(state)"
                 button.image = NSImage(systemSymbolName: symbol, accessibilityDescription: label)
                 button.setAccessibilityLabel(label)
                 button.toolTip = label
             }
 
+        Task.detached(priority: .utility) { try? Detector.prepareTextRecognition() }
         reader.refreshAccess()
         // Granting access in Settings need not activate this menu bar app.
         accessWatch = Task { [reader] in
@@ -53,6 +63,9 @@ final class SkydiveVoiceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         Task { await SampleUI.run(reader, item: item, panel: panel) }
 #endif
         if reader.needsAccess { reader.speech.prepare() }
+#if SELF_UPDATING
+        updates = Updates(reader: reader)
+#endif
     }
 
     @objc private func statusClick(_ button: NSStatusBarButton) {
@@ -65,7 +78,13 @@ final class SkydiveVoiceApp: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             if panel.isVisible { panel.close() }
             let menu = NSMenu()
-            menu.addItem(withTitle: "Quit Skydive Voice", action: #selector(NSApplication.terminate(_:)),
+#if SELF_UPDATING
+            if let updates {
+                menu.addItem(withTitle: "Check for Updates…", action: #selector(Updates.checkForUpdates(_:)),
+                             keyEquivalent: "").target = updates
+            }
+#endif
+            menu.addItem(withTitle: "Quit \(Self.name)", action: #selector(NSApplication.terminate(_:)),
                          keyEquivalent: "q").target = NSApp
             menu.popUp(positioning: nil, at: .zero, in: button)
         } else if panel.isVisible {
@@ -170,41 +189,100 @@ final class VoicePanel: NSPanel {
     }
 }
 
-private struct VoiceMenu: NSViewRepresentable {
-    @Binding var voice: Voice
+/// A dropdown whose open menu starts with a heading. Titles must be unique.
+private struct HeadedMenu: NSViewRepresentable {
+    let name: String
+    let titles: [String]
+    @Binding var selectedTitle: String
 
     final class Coordinator: NSObject {
-        let selection: Binding<Voice>
-        init(_ selection: Binding<Voice>) { self.selection = selection }
+        let selection: Binding<String>
+        init(_ selection: Binding<String>) { self.selection = selection }
 
         @objc func select(_ menu: NSPopUpButton) {
-            guard let voice = menu.selectedItem?.representedObject as? Voice else { return }
-            selection.wrappedValue = voice
+            guard let title = menu.titleOfSelectedItem else { return }
+            selection.wrappedValue = title
         }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator($voice) }
+    func makeCoordinator() -> Coordinator { Coordinator($selectedTitle) }
 
     func makeNSView(context: Context) -> NSPopUpButton {
         let menu = NSPopUpButton()
         menu.autoenablesItems = false
-        let header = NSMenuItem.sectionHeader(title: "Select voice:")
+        let header = NSMenuItem.sectionHeader(title: "Select \(name.lowercased()):")
         header.isEnabled = false
         menu.menu?.addItem(header)
-        for voice in Voice.allCases {
-            menu.addItem(withTitle: voice.label)
-            menu.lastItem?.representedObject = voice
-        }
+        menu.addItems(withTitles: titles)
         // The longer heading belongs only to the open menu.
         menu.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        menu.setAccessibilityLabel("Voice")
+        menu.setAccessibilityLabel(name)
         menu.target = context.coordinator
         menu.action = #selector(Coordinator.select(_:))
         return menu
     }
 
     func updateNSView(_ menu: NSPopUpButton, context: Context) {
-        menu.selectItem(withTitle: voice.label)
+        menu.selectItem(withTitle: selectedTitle)
+    }
+}
+
+/// Pause and replay, to the right of the bars.
+private struct PlaybackButtons: View {
+    @ObservedObject var reader: Reader
+    @ObservedObject var speech: Speech
+
+    var body: some View {
+        button(speech.isPaused ? "Resume" : "Pause", speech.isPaused ? "play.fill" : "pause.fill",
+               enabled: speech.isSpeaking, action: speech.togglePause)
+        button("Replay Last Reply", "arrow.counterclockwise",
+               enabled: reader.lastReply != nil, action: reader.replayLastReply)
+    }
+
+    private func button(_ title: String, _ symbol: String, enabled: Bool,
+                        action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .frame(width: VoiceControls.columnWidth, height: 24)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.35)
+        .accessibilityLabel(title)
+        .help(title)
+#if SAMPLE_UI_TEST
+        .background(SampleAnchor(title: title, symbol: symbol, tint: .clear, opacity: enabled ? 1 : 0.35))
+#endif
+    }
+}
+
+/// macOS keeps this setting, and it can also be changed in System Settings.
+private struct OpenAtLoginToggle: View {
+    @State private var opensAtLogin = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Toggle("Open at login", isOn: Binding(get: { opensAtLogin }, set: change))
+            .toggleStyle(.checkbox)
+            .onReceive(NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)) { _ in
+                opensAtLogin = SMAppService.mainApp.status == .enabled
+            }
+    }
+
+    private func change(_ open: Bool) {
+#if SAMPLE_UI_TEST
+        return  // The test app must never open at login.
+#else
+        do {
+            if open { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            NSSound.beep()
+        }
+        opensAtLogin = SMAppService.mainApp.status == .enabled
+        // macOS asks for approval if the user turned this off in System Settings before.
+        if open && !opensAtLogin { SMAppService.openSystemSettingsLoginItems() }
+#endif
     }
 }
 
@@ -236,9 +314,12 @@ private struct SpeechBars: View {
 struct VoiceControls: View {
     @ObservedObject var reader: Reader
     private static let spacing: CGFloat = 8
-    private static let meterWidth: CGFloat = 44
-    private static let pickerWidth: CGFloat = 96
-    static let trailingWidth = 2 * spacing + meterWidth + pickerWidth
+    private static let buttonWidth: CGFloat = 36
+    static let columnWidth: CGFloat = 44
+    /// The bars, pause and replay, to the right of the main button.
+    static let trailingWidth = 3 * (spacing + columnWidth)
+
+    private var speedTitle: String { reader.speed.formatted(.number.precision(.fractionLength(0...2))) + "×" }
 
     var body: some View {
         VStack(spacing: 10) {
@@ -247,7 +328,7 @@ struct VoiceControls: View {
                 let symbol = reader.enabled ? "stop.fill" : "speaker.wave.2.fill"
                 let tint: Color = reader.enabled ? .black : .gray
                 let opacity = reader.needsAccess ? 0.6 : 1.0
-                let hint = reader.needsAccess ? "Open Screen & System Audio Recording and select this app in Finder."
+                let hint = reader.needsAccess ? "Ask macOS for permission to read Skydive's replies on the screen."
                     : (reader.enabled ? "Stop reading and cancel queued speech."
                        : "Read Skydive replies aloud. Short replies can look like status messages or controls.")
                 Button(action: reader.toggle) {
@@ -257,7 +338,7 @@ struct VoiceControls: View {
                         .frame(width: 28, height: 28)
                         .background(tint, in: Circle())
                         .overlay(Circle().strokeBorder(.white.opacity(0.2), lineWidth: 1))
-                        .frame(width: 36, height: 36)
+                        .frame(width: Self.buttonWidth, height: Self.buttonWidth)
                         .contentShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -269,23 +350,48 @@ struct VoiceControls: View {
                 .background(SampleAnchor(title: title, symbol: symbol, tint: tint, opacity: opacity))
 #endif
 
-                SpeechBars(speech: reader.speech).frame(width: Self.meterWidth)
+                SpeechBars(speech: reader.speech).frame(width: Self.columnWidth)
 #if SAMPLE_UI_TEST
                     .background(MeterAnchor())
 #endif
 
-                VoiceMenu(voice: $reader.voice)
-                    .frame(width: Self.pickerWidth)
+                PlaybackButtons(reader: reader, speech: reader.speech)
             }
+
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: Self.spacing) {
+                    Text("Speed:").frame(width: Self.columnWidth, alignment: .leading)
+                    // A step argument would draw a tick mark for each step.
+                    Slider(value: Binding(get: { reader.speed }, set: { reader.speed = ($0 * 20).rounded() / 20 }),
+                           in: Speech.speeds)
+                        .accessibilityLabel("Speed")
+                        .accessibilityValue(speedTitle)
+#if SAMPLE_UI_TEST
+                        .background(SampleAnchor(title: "Speed", symbol: "", tint: .clear, opacity: 1))
+#endif
+                    Text(speedTitle)
+                        .monospacedDigit()
+                        .frame(width: Self.columnWidth, alignment: .trailing)
+                        .accessibilityHidden(true)
+                }
+                HStack(spacing: Self.spacing) {
+                    Text("Voice:").frame(width: Self.columnWidth, alignment: .leading)
+                    HeadedMenu(name: "Voice", titles: Voice.allCases.map(\.label), selectedTitle: Binding(
+                        get: { reader.voice.label },
+                        set: { title in reader.voice = Voice.allCases.first { $0.label == title } ?? reader.voice }))
+                }
+                OpenAtLoginToggle()
+            }
+            .frame(width: Self.buttonWidth + Self.trailingWidth)
 
             if reader.needsAccess {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Permissions needed", systemImage: "lock.shield")
                         .font(.headline)
-                    Text("1. Click the gray **speaker** to open System Settings and Finder.")
-                    Text("2. In **Privacy & Security → Screen & System Audio Recording**, turn on **Skydive Voice**.")
+                    Text("1. Click the gray **speaker**. macOS asks for permission, and System Settings opens.")
+                    Text("2. In **Privacy & Security → Screen & System Audio Recording**, turn on **\(SkydiveVoiceApp.name)**.")
                     Text("3. Voice starts automatically when access is granted.")
-                    Text("If the app isn’t listed, click **+**, drag **\(Bundle.main.bundleURL.lastPathComponent)** from Finder into the picker, then click **Open**. Reopen the app if macOS asks.")
+                    Text("If the app isn’t listed, click **+**, choose **\(SkydiveVoiceApp.name)**, then click **Open**. Reopen the app if macOS asks.")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }

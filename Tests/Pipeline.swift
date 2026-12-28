@@ -6,7 +6,7 @@ import AVFoundation
 enum Pipeline {
     static func main() async throws {
         var transcript = Transcript()
-        let worker = try Kokoro(root: URL(fileURLWithPath: FileManager.default.currentDirectoryPath))
+        let worker = try Kokoro()
         defer { worker.stop() }
         var spoken = [String]()
         for (index, tail) in ["The second", "The second line", "The second line is ready.",
