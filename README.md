@@ -20,4 +20,4 @@ To quit, right-click the icon and choose **Quit Skydive Voice**.
 
 ## License
 
-[MIT](LICENSE.txt). Other components have [their own licenses](THIRD_PARTY.md). This project is not affiliated with OpenAI or Skydive.
+[GPL 3.0](LICENSE.txt). Other components have [their own licenses](THIRD_PARTY.md). This project is not affiliated with OpenAI or Skydive.
