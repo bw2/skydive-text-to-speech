@@ -1,0 +1,38 @@
+# Local builds, ad hoc signatures and generated artwork
+.build/
+*.app/
+*.dSYM/
+*.icns
+*.iconset/
+*.bundle-backup/
+.Skydive-Voice-rollback-*/
+.Skydive-Voice-recovery-*/
+Snapshots/
+
+# Python, downloaded models and speech output
+.venv/
+__pycache__/
+*.py[cod]
+models/
+*.pt
+*.pth
+*.wav
+*.caf
+
+# Private work files, captures and credentials
+.DS_Store
+._*
+.memory/
+.prompt/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.mobileprovision
+*.log
+*.jsonl
+/*.html
+/*.png
+/*.jpg
+/*.zip
