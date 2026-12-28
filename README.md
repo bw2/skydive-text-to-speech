@@ -1,13 +1,13 @@
 # Skydive Voice Reader
 
-**Skydive Voice** is a macOS menu bar app that reads Skydive replies aloud. It recognizes the text of visible replies and speaks it with a local [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice. Nothing on your screen is saved or uploaded.
+**Skydive Voice** is a macOS menu bar app that reads Skydive replies out loud using a local [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice. It doesn't save or upload anything to any external location.
 
 ## Install
 
-You need an Apple silicon Mac with macOS 14 or later, up-to-date Apple Command Line Tools (`xcode-select --install`), [Python 3.12](https://www.python.org/downloads/macos/) and about 2 GB of free space.
+You need an Apple silicon Mac with macOS 14 or later, up-to-date Apple Command Line Tools (`xcode-select --install`), [Python 3.12](https://www.python.org/downloads/macos/) and about 2 GB of free disk space.
 
-1. In Terminal, run `git clone https://github.com/bw2/skydive-voice-reader.git`
-2. Open the new folder and double-click `Install.command`. Type `y` when asked and wait for **Ready**.
+1. [Download the ZIP](https://github.com/bw2/skydive-voice-reader/archive/refs/heads/main.zip) and double-click it to unpack it. Move the folder to where you want to keep it.
+2. Open the folder and double-click `Install.command`. If macOS blocks it, go to **System Settings → Privacy & Security**, click **Open Anyway** and confirm. Type `y` when asked and wait for **Ready**.
 3. Double-click `Skydive Voice.app`. Keep it in this folder.
 
 ## Use
