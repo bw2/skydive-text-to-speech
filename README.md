@@ -12,12 +12,12 @@ You need an Apple silicon Mac with macOS 14 or later, up-to-date Apple Command L
 
 ## Use
 
-1. Click the **waveform circle** in the menu bar.
+1. Click the **Skydive Voice** icon in the macOS menu bar.
 2. If you see **Permissions needed**, click the gray speaker and turn on **Skydive Voice** in System Settings.
-3. Reading starts automatically. Use the same menu to change the voice or stop reading.
+3. Reading starts automatically. Use the menu bar icon to change the voice or stop reading.
 
 To quit, right-click the icon and choose **Quit Skydive Voice**.
 
 ## License
 
-[MIT](LICENSE.txt). Other components have [their own licenses](THIRD_PARTY.md). This project is not affiliated with the makers of Skydive.
+[MIT](LICENSE.txt). Other components have [their own licenses](THIRD_PARTY.md). This project is not affiliated with OpenAI or Skydive.
