@@ -60,7 +60,7 @@ begin_setup() {
     mkdir -p .build
     stage=.build/install-in-progress
     if ! mkdir "$stage"; then
-        echo "An install may already be running. See README.md before retrying." >&2
+        echo "An install may already be running. If not, start over in a new folder." >&2
         exit 1
     fi
     new_environment=""
@@ -78,7 +78,7 @@ setup_speech() {
     # --isolated alone still permits global and virtual-environment pip.conf files.
     PIP_CONFIG_FILE=/dev/null .venv/bin/python3 -I -m pip --isolated --require-virtualenv install \
         --index-url https://pypi.org/simple --disable-pip-version-check --no-cache-dir --only-binary=:all: \
-        kokoro==0.9.4 misaki==0.9.4 transformers==4.57.6 || return 1
+        --require-hashes -r requirements.txt || return 1
     "$python" -I -B install_files.py download
 }
 

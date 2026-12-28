@@ -18,7 +18,7 @@ echo "Skydive Voice • $PWD"
 app="Skydive Voice.app"
 [[ ! -e "$app" && ! -L "$app" ]] || fail "$app is already here. Use a fresh folder to avoid replacing it."
 [[ -w . ]] || fail "Move the whole source folder to a writable local folder."
-for file in build.sh finish-bundle.sh setup.sh install_files.py Info.plist Artwork/DrawIcon.swift models.sha256 \
+for file in build.sh finish-bundle.sh setup.sh install_files.py Info.plist Artwork/DrawIcon.swift models.sha256 requirements.txt \
             Sources/{App,Detector,Live,Reader,Scope,Text,Voice}.swift voice.py voice_tests.py; do
     [[ -f "$file" && -s "$file" ]] || fail "Missing $file. Extract the complete source folder first."
 done
@@ -54,8 +54,8 @@ fi
 if [[ "$mode" != --offline ]]; then
     require_fresh_environment
     echo "This builds a locally signed app here and sets up .venv and models in this folder."
-    echo "pip uses the PyPI index with pip configuration files disabled. Three direct versions are pinned."
-    echo "Transitive versions and wheel hashes are not locked. Downloads may use redirects and CDNs."
+    echo "pip uses the PyPI index with pip configuration files disabled. Every package has a fixed version"
+    echo "and is checked against the SHA-256 hashes in requirements.txt. Downloads may use redirects and CDNs."
     echo "Kokoro files come from a fixed Hugging Face revision and are checked against 12 SHA-256 hashes."
     echo "Setup creates a fresh .venv and may replace damaged model files. It preserves existing environments."
     echo "Allow several GB of free space. Review THIRD_PARTY.md before continuing."

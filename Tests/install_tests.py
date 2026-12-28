@@ -22,7 +22,7 @@ class InstallTests(unittest.TestCase):
         self.calls = self.root / "calls"
         source = Path(__file__).resolve().parents[1]
         for name in ["Install.command", "setup.sh", "build.sh", "finish-bundle.sh",
-                     "Info.plist", "voice.py", "voice_tests.py", "install_files.py"]:
+                     "Info.plist", "voice.py", "voice_tests.py", "install_files.py", "requirements.txt"]:
             shutil.copy(source / name, self.root)
         for name in ["Sources", "Artwork"]:
             shutil.copytree(source / name, self.root / name)
@@ -158,11 +158,12 @@ if [[ "$FAIL" == digest ]]; then printf bad; else printf fixture; fi
 
     def test_consent_and_sources(self):
         output = self.install(success=True, PIP_CONFIG_FILE="/other/pip.conf", PIP_EXTRA_INDEX_URL="https://invalid.invalid")
-        for text in ["PyPI", "Hugging Face", "redirects", "SHA-256", "wheel hashes are not locked"]:
+        for text in ["PyPI", "Hugging Face", "redirects", "SHA-256", "requirements.txt"]:
             self.assertLess(output.index(text), output.index("Build and download now?"))
         args = (self.root / "pip-args").read_text()
         self.assertTrue(args.startswith("/dev/null "))
-        for option in ["--isolated", "--require-virtualenv", "--only-binary=:all:", "--index-url https://pypi.org/simple"]:
+        for option in ["--isolated", "--require-virtualenv", "--only-binary=:all:", "--index-url https://pypi.org/simple",
+                       "--require-hashes -r requirements.txt"]:
             self.assertIn(option, args)
         self.assertEqual(self.calls.read_text().splitlines(), ["pip"] + ["curl"] * 12 + ["speech"])
         for args in (self.root / "curl-args").read_text().splitlines():
