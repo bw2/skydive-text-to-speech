@@ -1,1 +1,1 @@
-tts,speak,voice,read,aloud,screen,assistant,accessibility,menu bar,offline,kokoro,narrator,listen
+skydive,openai,chatgpt,speak,voice,read,say,tts,text-to-speech,agent,accessibility,offline,narrator

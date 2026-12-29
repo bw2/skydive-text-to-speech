@@ -1,21 +1,18 @@
-AgentTextToSpeech reads the replies of Skydive, OpenAI's computer-control assistant, aloud. You can listen while you keep your eyes on your work.
-
-It lives in the menu bar. When a reply appears on screen, the app reads it in a natural voice.
-
-- Ten voices, and speeds from 0.75× to 2×
+AgentTextToSpeech reads Skydive replies out loud, letting you listen and talk to Skydive without having to look at your screen.
+It lives in the menu bar and includes multiple features:
+- Ten voices, with adjustable speed from 0.75× to 2×
 - Pause, resume, or hear the last reply again
-- Your voice and speed are remembered
-- Can open by itself when you log in
+- Can be set to start automatically at login
 
 PRIVATE BY DESIGN
-- Text recognition and speech both run on your Mac, also without an internet connection
-- Nothing you see or hear is saved or sent anywhere
-- No account, no ads, no tracking
+- Text recognition and speech both run on your Mac, even without an internet connection
+- Nothing you see or hear is saved or sent to any external location
+- No account needed, no ads, no tracking
 
-GOOD TO KNOW
+ADDITIONAL DETAILS
 - You need the Skydive app, which is made by OpenAI and is not included.
 - macOS asks for the Screen & System Audio Recording permission. The app uses it only to read Skydive's own reply panels. It ignores all other apps' windows and never records sound.
 - Replies are read in English.
 - Needs a Mac with Apple silicon.
 
-This is an independent app. It is not made by, affiliated with or endorsed by OpenAI.
+This is an independently created app. It is not made by, affiliated with or endorsed by OpenAI.

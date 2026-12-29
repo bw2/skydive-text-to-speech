@@ -3,7 +3,7 @@ import AppKit
 /// Draws the App Store picture from the app's real controls, without capturing the screen.
 @MainActor
 enum StoreScreenshot {
-    static let reply = "Your build finished. All tests passed, and the new version is ready to share."
+    static let reply = "Hi, this is Skydive.\nWhat should I do next?"
     private static let size = NSSize(width: 1440, height: 900)
 
     static func write(controls: NSView, to path: String) throws {
@@ -19,14 +19,21 @@ enum StoreScreenshot {
         NSGradient(starting: NSColor(srgbRed: 0.10, green: 0.20, blue: 0.42, alpha: 1),
                    ending: NSColor(srgbRed: 0.36, green: 0.62, blue: 0.86, alpha: 1))?
             .draw(in: NSRect(origin: .zero, size: size), angle: 70)
-        draw("Hear every reply", at: NSRect(x: 90, y: 560, width: 700, height: 90), size: 68, weight: .bold)
+        draw("Hear Skydive messages\nspoken out loud", at: NSRect(x: 90, y: 560, width: 740, height: 150), size: 58,
+             weight: .bold)
         draw("Ten natural voices that run entirely on your Mac.\nPause, replay, and choose your speed.",
              at: NSRect(x: 90, y: 440, width: 700, height: 100), size: 28, weight: .regular)
         draw("Works with OpenAI's Skydive", at: NSRect(x: 90, y: 130, width: 700, height: 40), size: 22, weight: .medium)
 
-        NSColor(white: 0.07, alpha: 1).setFill()
-        NSBezierPath(roundedRect: NSRect(x: 90, y: 214, width: 640, height: 120), xRadius: 28, yRadius: 28).fill()
-        draw(reply, at: NSRect(x: 122, y: 222, width: 580, height: 84), size: 26, weight: .regular)
+        NSColor(white: 0.97, alpha: 1).setFill()
+        NSBezierPath(roundedRect: NSRect(x: 90, y: 245, width: 440, height: 130), xRadius: 32, yRadius: 32).fill()
+        let tail = NSBezierPath()
+        tail.move(to: NSPoint(x: 136, y: 247))
+        tail.line(to: NSPoint(x: 122, y: 206))
+        tail.line(to: NSPoint(x: 186, y: 247))
+        tail.fill()
+        draw(reply, at: NSRect(x: 124, y: 264, width: 390, height: 92), size: 32, weight: .medium,
+             color: NSColor(white: 0.1, alpha: 1))
 
         let scale: CGFloat = 2.3
         let body = NSRect(x: 1330 - controls.bounds.width * scale, y: 330,
@@ -66,8 +73,9 @@ enum StoreScreenshot {
         return image
     }
 
-    private static func draw(_ text: String, at box: NSRect, size: CGFloat, weight: NSFont.Weight) {
+    private static func draw(_ text: String, at box: NSRect, size: CGFloat, weight: NSFont.Weight,
+                             color: NSColor = .white) {
         text.draw(in: box, withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: weight),
-                                            .foregroundColor: NSColor.white])
+                                            .foregroundColor: color])
     }
 }

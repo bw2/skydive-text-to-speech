@@ -29,7 +29,7 @@ plutil -replace CFBundleDisplayName -string "$name" "$plist"
 # Xcode adds these to its own builds, and the App Store checks them.
 sdk=$(xcrun --sdk macosx --show-sdk-version)
 sdk_build=$(xcrun --sdk macosx --show-sdk-build-version)
-xcode_plist="$(xcode-select -p)/../Info.plist"
+xcode="$(xcode-select -p)/.."
 plutil -insert BuildMachineOSBuild -string "$(sw_vers -buildVersion)" "$plist"
 plutil -insert CFBundleInfoDictionaryVersion -string 6.0 "$plist"
 plutil -insert CFBundleSupportedPlatforms -json '["MacOSX"]' "$plist"
@@ -38,8 +38,8 @@ plutil -insert DTPlatformVersion -string "$sdk" "$plist"
 plutil -insert DTPlatformBuild -string "$sdk_build" "$plist"
 plutil -insert DTSDKName -string "macosx$sdk" "$plist"
 plutil -insert DTSDKBuild -string "$sdk_build" "$plist"
-plutil -insert DTXcode -string "$(plutil -extract DTXcode raw "$xcode_plist")" "$plist"
-plutil -insert DTXcodeBuild -string "$(plutil -extract DTXcodeBuild raw "$xcode_plist")" "$plist"
+plutil -insert DTXcode -string "$(plutil -extract DTXcode raw "$xcode/Info.plist")" "$plist"
+plutil -insert DTXcodeBuild -string "$(plutil -extract ProductBuildVersion raw "$xcode/version.plist")" "$plist"
 
 bundle_id=$(plutil -extract CFBundleIdentifier raw "$plist")
 sign=(codesign --force --options runtime --sign "Apple Development")

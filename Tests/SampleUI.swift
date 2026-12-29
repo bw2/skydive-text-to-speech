@@ -165,7 +165,9 @@ enum SampleUI {
         log("PASS launch before opening menu, authorized = \(authorized)")
         if let screenshotPath {
             panel.appearance = NSAppearance(named: .aqua)
-            frames = [Fixture.image([StoreScreenshot.reply])]
+            reader.voice = .jessica
+            reader.speed = 1.3
+            frames = [Fixture.image(StoreScreenshot.reply.components(separatedBy: "\n"))]
             await wait(90, "speech for the screenshot") { barLevels.count == Speech.barCount }
             panel.setContentSize(panel.backdrop.fittingSize)
             panel.layoutIfNeeded()

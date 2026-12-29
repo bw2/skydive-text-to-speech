@@ -23,9 +23,9 @@ library=.build/speech/checkouts/FluidAudio
 mkdir "$app/Contents/Resources/Licenses"
 cp -X "$library/LICENSE" "$app/Contents/Resources/Licenses/FluidAudio-LICENSE.txt"
 cp -RX "$library/ThirdPartyLicenses/"{NemoTextProcessing-LICENSE.md,KokoroANE-v3} "$app/Contents/Resources/Licenses/"
-# Swift makes its downloads read-only.
-chmod -R u+w "$app/Contents/Resources/Licenses"
 (cd .build && swift -module-cache-path modules ../Artwork/DrawIcon.swift)
 iconutil --convert icns .build/Artwork/SkydiveReader.iconset --output "$app/Contents/Resources/SkydiveReader.icns"
+# Some copied files are read-only or private, but every user of a Mac has to be able to read the app.
+chmod -R u+w,a+rX "$app"
 # Some Documents folders add Finder metadata to new bundles, which breaks signing.
 xattr -cr "$app"
