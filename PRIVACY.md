@@ -1,6 +1,6 @@
 # Privacy
 
-This covers **Skydive Text to Speech** from GitHub and **AgentSpeech** from the App Store, which are the same app. It collects no data.
+This covers **Skydive Text to Speech** from GitHub and **AgentTextToSpeech** from the App Store, which are the same app. It collects no data.
 
 - **Screen:** with your permission, the app takes a picture of Skydive's reply panels about twice per second while reading is on. It recognizes the text on your Mac and discards each picture right away. It doesn't capture the windows of other apps.
 - **Speech:** the voices are included in the app and run on your Mac. Replies are never saved or sent anywhere.

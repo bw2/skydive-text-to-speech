@@ -15,7 +15,7 @@ fi
 
 team=NU59YJ6J94
 # Apple doesn't allow another company's product name in an app's name.
-name="AgentSpeech"
+name="AgentTextToSpeech"
 archive=".build/app-store/$name.xcarchive"
 app="$archive/Products/Applications/$name.app"
 plist="$app/Contents/Info.plist"

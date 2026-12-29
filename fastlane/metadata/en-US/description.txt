@@ -1,4 +1,4 @@
-AgentSpeech reads the replies of Skydive, OpenAI's computer-control assistant, aloud. You can listen while you keep your eyes on your work.
+AgentTextToSpeech reads the replies of Skydive, OpenAI's computer-control assistant, aloud. You can listen while you keep your eyes on your work.
 
 It lives in the menu bar. When a reply appears on screen, the app reads it in a natural voice.
 
