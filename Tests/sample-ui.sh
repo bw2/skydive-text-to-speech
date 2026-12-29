@@ -1,8 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-if [[ $# -gt 1 || ( $# == 1 && $1 != --timing && $1 != --build-only && $1 != --screenshot ) ]]; then
-    echo "Usage: ./Tests/sample-ui.sh [--build-only | --timing | --screenshot]" >&2
+if [[ $# -gt 1 || ( $# == 1 && $1 != --timing && $1 != --build-only && $1 != --screenshot && $1 != --readme-picture ) ]]; then
+    echo "Usage: ./Tests/sample-ui.sh [--build-only | --timing | --screenshot | --readme-picture]" >&2
     exit 2
 fi
 app=".SampleUI.app"
@@ -21,6 +21,9 @@ fi
 if [[ ${1:-} == --screenshot ]]; then
     mkdir -p fastlane/screenshots/en-US
     SCREENSHOT="$PWD/fastlane/screenshots/en-US/1.png" exec "$app/Contents/MacOS/SkydiveReader"
+fi
+if [[ ${1:-} == --readme-picture ]]; then
+    README_PICTURE=1 SCREENSHOT="$PWD/Artwork/controls.png" exec "$app/Contents/MacOS/SkydiveReader"
 fi
 if [[ ${1:-} == --timing ]]; then
     exec python3 -B Tests/app_latency.py

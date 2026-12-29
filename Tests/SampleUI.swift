@@ -172,8 +172,13 @@ enum SampleUI {
             panel.setContentSize(panel.backdrop.fittingSize)
             panel.layoutIfNeeded()
             try? await Task.sleep(for: .milliseconds(500))
-            do { try StoreScreenshot.write(controls: panel.controls, to: screenshotPath) }
-            catch { require(false, error.localizedDescription) }
+            do {
+                if ProcessInfo.processInfo.environment["README_PICTURE"] == "1", let image = icon.image {
+                    try StoreScreenshot.writeReadmePicture(controls: panel.controls, icon: image, to: screenshotPath)
+                } else {
+                    try StoreScreenshot.writeStorePicture(controls: panel.controls, to: screenshotPath)
+                }
+            } catch { require(false, error.localizedDescription) }
             exit(0)
         }
         func openControls() async {
