@@ -2,6 +2,8 @@
 
 **Skydive Text to Speech** is a macOS menu bar app that reads Skydive replies out loud using a local [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice. It doesn't save your replies or upload them anywhere ([privacy](PRIVACY.md)).
 
+<img src="Artwork/controls.png" width="420" alt="The menu bar controls: stop, sound level, pause and replay buttons, a speed slider at 1.3×, the voice menu set to Jessica, and an Open at login checkbox">
+
 ## Install
 
 You need an Apple silicon Mac with macOS 14 or later.
